@@ -52,6 +52,8 @@ aside .row,aside label{font-size:15px;min-height:46px;cursor:pointer}
 aside .row{cursor:default}
 .segment{display:flex;border-radius:19px;padding:3px;background:var(--mute)}
 .segment button{padding:5px 10px;font-size:12px;border-radius:16px;letter-spacing:.03em;opacity:.64}
+body.night aside{color:var(--ink)}
+body.night .segment button[aria-pressed=false]{opacity:.88}
 .segment button[aria-pressed=true]{background:var(--paper);opacity:1;box-shadow:0 1px 4px #572d2117}
 #faces button{white-space:nowrap;font-size:13px;padding:6px 11px}
 @media(max-width:370px){aside{padding:13px 16px}#faces button{padding:6px 8px;font-size:12px}}
@@ -726,9 +728,9 @@ function createMotion(random=Math.random){
   pose[11]+=.6*smile+1.12*chew+.23*anticip
   pose[20]=lift;pose[21]=jaw;pose[22]=chew;pose[23]=smile
   pose[24]=act.eyeX;pose[25]=act.eyeY;pose[26]=p;pose[27]=act.dir
-  pose[28]=36.5*lift-2.2*bite
+  pose[28]=10*lift-2.2*bite
   pose[29]=-72*lift+1.7*bite+3.2*anticip
-  pose[30]=.070*lift+.024*anticip-.012*bite
+  pose[30]=.260*lift+.024*anticip-.012*bite
   pose[31]=bite
   for(let i=0;i<2;i++){
    const e=ears[i],side=i?1:-1,k=e.k,j=12+i*4
