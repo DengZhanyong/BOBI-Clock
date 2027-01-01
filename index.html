@@ -12,13 +12,24 @@
 body{margin:0;user-select:none;-webkit-user-select:none;overscroll-behavior:none;overflow:hidden;background:#edf6ff;touch-action:manipulation}
 body.night{--sheet:#363655;--thin:#ffffff24;--mute:#ffffff28;--paper:#202841;color-scheme:dark}
 #screen{touch-action:none}
-#animal[data-over="food"]{cursor:grab}
-#animal[data-grip="food"]{cursor:grabbing}
+#animal:is([data-over="food"],[data-over="ear"],[data-over="cheek"]){cursor:grab}
+#animal:is([data-grip="food"],[data-grip="ear"],[data-grip="cheek"]){cursor:grabbing}
+#dream{position:absolute;color:var(--ink);font-weight:700;pointer-events:none}
+#dream span{position:absolute;opacity:0;animation:dream 2.7s ease-out infinite}
+#dream span:nth-child(2){animation-delay:.9s}
+#dream span:nth-child(3){animation-delay:1.8s}
+@keyframes dream{0%{transform:scale(.55) rotate(-12deg)}20%,60%{opacity:.82}100%{transform:translate(1.65em,-2.65em) scale(1.18) rotate(14deg);opacity:0}}
 #followRow[aria-disabled="true"]{opacity:.46;cursor:default}
 #followRow input:disabled{cursor:default}
 main,canvas,#tools,#feedback{position:fixed;inset:0;display:block;width:100%;height:100%;overflow:hidden}
 canvas,#tools,#feedback{pointer-events:none}
-#pet3D,#petLite{position:absolute;bottom:auto;right:auto;pointer-events:none}
+#pet3D,#petLite{position:absolute;bottom:auto;right:auto;pointer-events:none;transform-origin:50% 100%}
+#tricks{position:absolute;right:var(--edge);top:var(--top);display:flex;gap:3px;padding:5px;background:var(--sheet);color:var(--ink);border:1px solid #ffffff56;border-radius:24px;box-shadow:0 6px 24px #28497826;animation:drop .2s ease-out}
+#tricks button{font-size:15px;min-width:min(86px,28vw);min-height:58px;padding:7px;border-radius:19px;white-space:nowrap;touch-action:manipulation}
+#tricks button:hover,#tricks button:focus-visible{background:var(--mute)}
+#tricks button:active{background:var(--thin)}
+#tricks small{display:block;font-size:12px;margin-top:3px;opacity:.82}
+@media(max-height:740px){#tricks{padding:1px;top:calc(var(--top) - 4px)}#tricks button{min-height:44px;padding:2px 7px}#tricks small{margin-top:0}}
 #display{position:absolute;left:0;top:0;bottom:auto;right:auto}
 #bar,#tools{transition:opacity .48s ease}
 [hidden]{display:none!important}
@@ -78,10 +89,16 @@ footer button{text-decoration:underline;text-underline-offset:3px}
  <canvas hidden id="petLite" aria-hidden="true"></canvas>
  <canvas id="display" aria-hidden="true"></canvas>
  <time class="sr" id="realTime"></time>
- <button type="button" id="animal" aria-label="摸摸 BOBI" aria-keyshortcuts="H"></button>
+ <button type="button" id="animal" aria-label="摸摸 BOBI"></button>
  <div id="feedback" aria-hidden="true"></div>
+ <div id="dream" hidden aria-hidden="true"><span>Z</span><span>Z</span><span>Z</span></div>
  <canvas id="bar" aria-hidden="true"></canvas>
  <nav id="tools" aria-label="设置和背景"></nav>
+ <div id="tricks" role="group" aria-label="互动动作" hidden>
+  <button data-trick="jump">开心跳<small>空白处上滑</small></button>
+  <button data-trick="dance">扭一扭<small>空白处横滑</small></button>
+  <button data-trick="peek">躲猫猫<small>空白处下滑</small></button>
+ </div>
 </main>
 <div id="overlay" hidden>
  <aside id="config" aria-labelledby="caption" aria-modal="true" role="dialog">
@@ -101,11 +118,12 @@ footer button{text-decoration:underline;text-underline-offset:3px}
  </div>
  <hr>
  <label>动态效果<input type="checkbox" data-option="motion"></label>
+ <label>互动音效<input type="checkbox" data-option="sound"></label>
  <label id="followRow">视线跟随<input type="checkbox" data-option="follow"></label>
  <label>放大 BOBI<input type="checkbox" data-option="large"></label>
  <label>胡萝卜底纹<input type="checkbox" data-option="deco"></label>
  <label>自动隐藏工具栏<input type="checkbox" data-option="fade"></label>
- <footer><span>摸头 H　喂食 B</span><button id="reset">恢复默认</button></footer>
+ <footer><span>轻点爪印或滑动空白处互动</span><button id="reset">恢复默认</button></footer>
  </aside>
 </div>
 <div id="note" role="status" hidden></div>
@@ -493,6 +511,9 @@ function icon(c,key,x,y,size,color,full=false){
   vec(c,'M-7-3Q-7-7 0-7Q7-7 7-3Q7 3 2 12Q0 16-2 12Q-7 4-7-3Z','#ff8842','#e36d33',1.02)
   vec(c,'M-6-1L-2 0 M5 3L2 4 M-3 7L-1 7.5',null,'#d65b27',1.18)
   vec(c,'M-4-4L-2-4.5',null,'#ffe0ad',1.65)
+ }else if(key==='tricks'){
+  for(const [toeX,toeY] of [[-9,-3],[-3.4,-8],[3.4,-8],[9,-3]])oval(c,toeX,toeY,2.6,3.4,color)
+  vec(c,'M-8 6Q-5 -1 0 -1Q5 -1 8 6C10 12 4 11 0 10C-4 11 -10 12 -8 6Z',color)
  }else if(key==='full'){
   stroke(full?'M-4-11V-5H-10M4-11V-5H10M-4 11V5H-10M4 11V5H10':'M-4-10H-8Q-10-10-10-8V-4 M10-4V-8Q10-10 8-10H4 M-10 4V8Q-10 10-8 10H-4 M4 10H8Q10 10 10 8V4')
  }else if(key==='tune'){
@@ -527,13 +548,13 @@ function drawUI(c,m,opt,status={}){
  let {w,h,stack,ctrl,gap,marginY,pad,slot,swX,swY,sw,swW}=m,night=opt.theme===3,t=themes[opt.theme],hits=[]
  const over=status.hover
  const action=(key,label,x,y,r)=>hits.push({key,label,x,y,r})
- const brandSpace=w-2*pad-(stack?4:3)*(ctrl+gap)
+ const brandSpace=w-2*pad-(stack?5:4)*(ctrl+gap)
  brand(c,{...m,logo:Math.min(m.logo,brandSpace/139)},t)
- for(let [j,id,label] of [[0,'full',status.full?'退出全屏':'全屏'],[1,'tune','屏保设置'],...(stack?[[2,'palette','切换背景']]:[]),[stack?3:2,'feed','喂胡萝卜（B）']]){
+ for(let [j,id,label] of [[0,'full',status.full?'退出全屏':'全屏'],[1,'tune','屏保设置'],...(stack?[[2,'palette','切换背景']]:[]),[stack?3:2,'feed','喂胡萝卜'],[stack?4:3,'tricks','互动动作']]){
   let x=w-pad-ctrl*.5-(gap+ctrl)*j,y=marginY
   oval(c,x,y,ctrl*.5,ctrl*.5,white(night?(over===id?.32:.149):(over===id?.86:.47)),white(night?.24:.74),1.14)
   icon(c,id,x,y,ctrl*.48,t.chrome,status.full)
-  action(id,label,x,y,ctrl*.53)
+  action(id,label,x,y,clamp(22,ctrl*.53,(ctrl+gap)*.5))
  }
  if(stack&&!status.palette)return hits
  if(stack){
@@ -548,7 +569,7 @@ function drawUI(c,m,opt,status={}){
  }
  return hits
 }
-const defaults={follow:true,theme:1,face:'digital',greet:true,date:true,hour24:true,seconds:false,large:false,deco:true,fade:true}
+const defaults={follow:true,theme:1,face:'digital',greet:true,date:true,hour24:true,seconds:false,large:false,deco:true,fade:true,sound:true}
 function drawScene(c,m,opt,pet,d){
  sky(c,m,opt)
  const p=m.pet
@@ -560,18 +581,89 @@ function drawScene(c,m,opt,pet,d){
 function createBehavior(spring,smooth,arc,joint){
  const limit=(n,a=0,b=1)=>Math.max(a,Math.min(b,n))
  const ex=joint(),ey=joint(),hx=joint(),hy=joint(),lean=joint(),rub=joint(),arm=joint()
+ const cheek=joint(),rubSide=joint(),earLeft=joint(),earRight=joint(),giggle=joint(),doze=joint()
+ let contact='',side=0,press=0,pull=0,turnAt=0,direction=0,vertical=false
+ let noseAt=-10,cheekUntil=-1,laughUntil=-1,sleepAt=Infinity,sleepUntil=-1
  let t=0,pointerX=0,pointerY=0,expires=-10,patEnd=-5,strokeX=0
  let holding=false,dragging=false,drag=0,meal=-10,patStart=-5
  let event=-1,kind='idle'
- const canFeed=()=>t-meal>=2.94&&!holding
+ let trick='',trickAt=0,stage=null
+ const busy=()=>t-meal<2.94||dragging||t-noseAt<.98||!!trick
+ const canFeed=()=>!trick&&t-meal>=2.94&&!holding&&t-noseAt>=.98
+ function perform(name){
+  if(busy()||holding||contact)return false
+  wakePet();releaseFocus();patEnd=-1
+  trick=name;trickAt=t
+  return true
+ }
+ function choreography(age){
+  const pulse=(start,length)=>arc(age-start,length)
+  const ramp=(start,length)=>smooth((age-start)/length)
+  if(trick==='jump'&&age<1.68){
+   const crouch=pulse(0,.34)+.78*pulse(.76,.3)+.44*pulse(1.4,.28)
+   const rise=pulse(.29,.52)+.72*pulse(1.01,.44)
+   const joy=ramp(.09,.18)*(1-ramp(1.42,.23))
+   return {down:.15*crouch,zoom:.055*rise-.05*crouch,lean:0,slide:0,
+    nod:.9*crouch-rise,flap:pulse(.21,.38)-.78*pulse(.54,.37)+.8*pulse(.93,.36)-.55*pulse(1.28,.32),
+    grin:joy,eyes:joy,look:0}
+  }
+  if(trick==='dance'&&age<2.84){
+   const fade=ramp(0,.36)*(1-ramp(2.32,.52)),beat=age*2*Math.PI/1.12
+   const sway=Math.sin(beat)*fade,bob=Math.sin(beat-.32)**2*fade
+   return {down:.034*bob,zoom:-.09*fade,lean:.198*sway,slide:.042*sway,
+    nod:bob-.45*fade,flap:Math.sin(beat*2-.8)*fade,grin:fade,eyes:fade,look:sway}
+  }
+  if(trick==='peek'&&age<3.18){
+   const hide=ramp(.09,.51)-.53*ramp(.87,.43)+.53*ramp(1.94,.36)-ramp(2.46,.51)
+   const peek=ramp(.86,.54)*(1-ramp(1.85,.44)),look=peek*(1-2*ramp(1.44,.4))
+   const pop=pulse(2.63,.44)
+   return {down:hide+.035*pulse(2.94,.24),zoom:-.08*peek+.04*pop,lean:.105*look,slide:.135*look,
+    nod:pulse(.04,.43)-pop,flap:pulse(.1,.5)-pulse(.9,.46)+pulse(2.36,.59),
+    grin:pop,eyes:pulse(.17,.47)+pulse(2.05,.45)+pop,look}
+  }
+  trick=''
+  return null
+ }
  function follow(x,y,touch=false){
   if(!Number.isFinite(x+y))return
   pointerX=limit((x-.435)*1.7,-1,1);pointerY=limit((y-.334)*1.88,-1,1)
   expires=t+(touch?1.18:2.38)
  }
  function releaseFocus(){expires=-10}
+ function wakePet(){
+  sleepAt=Infinity;sleepUntil=cheekUntil=laughUntil=-1
+  press=pull=0
+ }
+ function beginTouch(mode,horizontal){
+  wakePet()
+  contact=mode;side=horizontal<.42?-1:1
+  turnAt=direction=0
+  if(mode!=='head')patEnd=-1
+  if(mode==='nose')noseAt=t
+  if(mode==='cheek'){cheekUntil=t+.4;press=side*.28}
+  if(mode==='head')sleepAt=t+1.25
+ }
+ function moveTouch(dx,dy){
+  if(contact==='head'&&Math.hypot(dx,dy)>.035)sleepAt=Infinity
+  if(contact==='ear')pull=limit((side*dx-.55*dy)/.16,-.68,1)
+  if(contact==='cheek')press=limit(side*.28+dx*7,-1,1)
+  if(contact!=='belly')return
+  if(!direction)vertical=Math.abs(dy)>Math.abs(dx)
+  const offset=vertical?dy:dx,travel=offset-turnAt
+  if(direction*travel>0){turnAt=offset;return}
+  if(Math.abs(travel)<.045)return
+  const started=direction!==0&&t>=laughUntil
+  if(direction)laughUntil=t+.62
+  direction=Math.sign(travel);turnAt=offset
+  return started
+ }
+ function endTouch(){
+  if(t>=sleepAt)sleepUntil=t+5
+  contact='';sleepAt=Infinity;pull=press=0
+ }
  function pat(x,down=false){
-  if(dragging||t-meal<2.55)return false
+  if(trick||dragging||t-meal<2.55||t-noseAt<.98)return false
+  if(!down)wakePet()
   if(!holding){patStart=t;event=t}
   holding=down
   strokeX=limit((x-.445)*3.6,-1,1)
@@ -585,26 +677,39 @@ function createBehavior(spring,smooth,arc,joint){
  }
  function holdFood(){
   if(!canFeed()||dragging)return false
+  wakePet()
   dragging=true;drag=0;patEnd=-4;releaseFocus()
   return true
  }
  function moveFood(n){if(dragging)drag=limit(n)}
  function feed(){
   if(!canFeed())return false
+  wakePet()
   meal=t+(dragging&&drag>.1?-.35*drag:0)
   dragging=false;drag=0;patEnd=-4;event=t;releaseFocus()
   return true
  }
- function cancel(){dragging=false;drag=0;stopPat(true);releaseFocus()}
+ function cancel(){dragging=false;drag=0;stopPat(true);endTouch();wakePet();releaseFocus()}
  function reset(){
   cancel();meal=patEnd=patStart=-10;event=-1
-  for(const j of [ex,ey,hx,hy,lean,rub,arm])j.p=j.v=0
+  noseAt=-10;trick='';stage=null
+  for(const j of [ex,ey,hx,hy,lean,rub,arm,cheek,rubSide,earLeft,earRight,giggle,doze])j.p=j.v=0
  }
  function sample(time){
   t=time
   const age=t-meal
   const eat=age<2.94
-  const petting=holding||t<patEnd
+  if(trick)stage=choreography(t-trickAt)
+  const sleeping=t>=sleepAt||t<sleepUntil
+  const sleep=limit(spring(doze,sleeping?1:0,sleeping?5:9,.96))
+  const cuddle=limit(spring(cheek,contact==='cheek'||t<cheekUntil?1:0,15,.84))
+  const leanSide=spring(rubSide,press,17,.73)
+  const leftPull=spring(earLeft,side<0?pull:0,19,contact==='ear'?.82:.52)
+  const rightPull=spring(earRight,side>0?pull:0,19,contact==='ear'?.82:.52)
+  const laugh=limit(spring(giggle,t<laughUntil?1:0,12,.86))
+  const sniff=t-noseAt,inhale=arc(sniff,.46),sneeze=arc(sniff-.35,.29),recover=arc(sniff-.57,.39)
+  const reaction=Math.max(sleep,cuddle,laugh,inhale,sneeze,recover,Math.abs(leftPull),Math.abs(rightPull))
+  const petting=!sleeping&&(holding||t<patEnd)
   const target=petting?1:0
   const p=limit(spring(rub,target,14.2,.93))
   const dir=spring(lean,strokeX,9.8,.86)
@@ -624,24 +729,28 @@ function createBehavior(spring,smooth,arc,joint){
   const happy=arc(age-2.00,.886)
   const anticip=arc(age,.51)
   const foodEyes=smooth(age/.17)*(1-smooth((age-1.3)/.52))
-  const tracking=t<expires&&!eat&&!petting&&!dragging
+  const tracking=t<expires&&!trick&&!eat&&!petting&&!dragging&&!sleeping&&sniff>=.98&&reaction<.08
   const aimX=(tracking?pointerX:0)*(1-p)
   const aimY=(tracking?pointerY:0)*(1-p)
   const headX=spring(hx,aimX,7.15,.975)
   const headY=spring(hy,aimY,7.3,.985)
   const eyeX=spring(ex,aimX-.51*foodEyes-.35*lift,20,.94)
   const eyeY=spring(ey,aimY+.88*foodEyes+.5*lift,19,.93)
-  const smile=limit(.92*p+.47*chew+happy)
-  const shut=limit(smooth((p-.12)/.78)+1.24*bite1+1.21*bite2+smooth((happy-.08)/.76))
+  const smile=limit(.92*p+.47*chew+happy+.92*cuddle+laugh+.52*recover)
+  const relaxed=smooth(Math.max(0,(p-.12)/.78)+sleep*1.25+cuddle*1.2+laugh*1.4)
+  const squint=smooth((sniff-.265)/.115)*(1-smooth((sniff-.61)/.16))
+  const shut=sleeping?1:limit(relaxed+1.24*bite1+1.21*bite2+smooth((happy-.08)/.76)+squint)
   const feeding=dragging||eat||lift>.001
   kind=feeding?'feed':petting||p>.03?'pat':tracking?'follow':'idle'
   // Keep automatic head turns from overpowering an intentional interaction.
-  const quiet=limit(1.-Math.max(p,lift,Math.abs(headX),Math.abs(headY),happy,foodEyes))
+  const quiet=limit(1.-Math.max(p,lift,Math.abs(headX),Math.abs(headY),happy,foodEyes,reaction))
   return {p,dir,nuzzle,comfort,headX,headY,eyeX,eyeY,smile,shut,quiet,feeding,
+   sleep,cuddle,leanSide,leftPull,rightPull,laugh,inhale,sneeze,recover,
    lift,jaw,chew,bite,swallow,happy,anticip,age,event,kind,patAge:t-patStart}
  }
  return {follow,releaseFocus,pat,stopPat,holdFood,moveFood,feed,cancel,reset,sample,
-  busy:()=>t-meal<2.94||dragging,kind:()=>kind}
+  beginTouch,moveTouch,endTouch,asleep:()=>doze.p>.62,
+  busy,perform,stage:()=>stage,kind:()=>kind,actionAge:()=>t-(trick?trickAt:meal)}
 }
 // Motion runs on a fixed clock. All distances are in the Blender portrait's 844-unit frame.
 function createMotion(random=Math.random){
@@ -657,7 +766,7 @@ function createMotion(random=Math.random){
  }
  const grip=joint(),neck=joint(),leaf=joint(),nod=joint(),attention=joint()
  const behavior=createBehavior(spring,smooth,arc,joint)
- const ears=[0,1].map((i)=>({base:joint(),mid:joint(),tip:joint(),twist:joint(),k:i?.962:1.037,impulse:0}))
+ const ears=[0,1].map((i)=>({base:joint(),mid:joint(),tip:joint(),twist:joint(),tugTip:joint(),k:i?.962:1.037,impulse:0}))
  let t=0,acc=0,phase=-.085,blinkAt=1.52,blinkStart=-4,blinkSpan=.31,blinkDepth=1,repeat=false
  let flickAt=2.33,flick=-1,flickSide=0,flickAmp=0,tiltAt=4.1,tilt=0,tiltUntil=0
  let touch=-10,touchSide=0,lastRoll=0,lastSpeed=0
@@ -672,6 +781,7 @@ function createMotion(random=Math.random){
   tilt=touchSide*(ear?.63:1)
   tiltUntil=t+.72
   tiltAt=t+range(4.8,7.9)
+  return true
  }
  function blink(s){
   if(s<0||s>1)return 0
@@ -732,11 +842,36 @@ function createMotion(random=Math.random){
   pose[29]=-72*lift+1.7*bite+3.2*anticip
   pose[30]=.260*lift+.024*anticip-.012*bite
   pose[31]=bite
+  const {sleep,cuddle,leanSide,leftPull,rightPull,laugh,inhale,sneeze,recover}=act
+  const chuckle=laugh*Math.sin(17*t),wiggle=laugh*Math.sin(9*t)
+  const nodDown=13*sneeze-6*inhale-3*recover+sleep*(11+2*breath)
+  pose[0]+=.21*chuckle+.12*inhale-.13*sneeze
+  pose[1]+=.16*chuckle+.08*inhale-.09*sneeze
+  pose[4]+=9*leanSide+5*wiggle+3*(rightPull-leftPull)
+  pose[5]+=nodDown+4*chuckle-3*cuddle
+  pose[6]+=.065*leanSide+.026*wiggle
+  pose[7]+=.042*inhale-.085*sneeze-.058*sleep+.024*chuckle
+  pose[8]+=.085*leanSide+.042*wiggle+.078*sleep+.028*(rightPull-leftPull)
+  pose[11]+=2.4*inhale*Math.sin(38*t)+1.6*sneeze
+  pose[21]+=.48*inhale+.85*sneeze-.36*recover-.42*cuddle+.54*laugh+.41*chuckle-.32*sleep
+  pose[22]+=.84*inhale+.5*cuddle+.62*Math.abs(leanSide)+.55*laugh+.23*chuckle
+  const stage=behavior.stage()
+  if(stage){
+   pose[5]+=8*stage.nod
+   pose[6]+=.078*stage.look
+   pose[7]-=.068*stage.nod
+   pose[8]-=.42*stage.lean
+   pose[9]=Math.max(blinkL,stage.eyes);pose[10]=Math.max(blinkR,stage.eyes)
+   pose[21]+=.65*stage.grin-.31*stage.nod
+   pose[23]=Math.max(smile,stage.grin)
+   pose[24]+=stage.look
+   pose[29]+=3.5*stage.nod
+  }
   for(let i=0;i<2;i++){
    const e=ears[i],side=i?1:-1,k=e.k,j=12+i*4
-   const main=flickSide===side,age=t-flick-(main?0:.109)
+   const main=flickSide===side,age=t-flick-(main?0:.109),tug=i?rightPull:leftPull
    // Root muscle pulse and two downstream damped rotational joints.
-   const twitch=flickAmp*(main?1:.38)*(arc(age,.254)-.205*arc(age-.251,.26))*(1-.59*lift-.51*p)
+   const twitch=flickAmp*(main?1:.38)*(arc(age,.254)-.205*arc(age-.251,.26))*(1-.59*lift-.51*p)*(1-sleep)*(1-smooth(Math.abs(tug)))
     +(.83-.14*side)*arc(act.age-2.21-.085*side,.322)
     +(.67+.19*side*act.dir)*arc(act.patAge-.17-.05*side,.34)
    const settle=.0045*Math.sin(t*(i?2.29:2.52)+i*1.4)+.011*breath-.016*p+.011*side*headX+.018*lift
@@ -745,6 +880,15 @@ function createMotion(random=Math.random){
    const tip=spring(e.tip,middle,10.3*k,.49,.72*side*accel)
    pose[j]=root;pose[j+1]=middle;pose[j+2]=tip
    pose[j+3]=spring(e.twist,.109*twitch+.019*breath+.006*side*sway,11.9*k,.62)
+   const flop=.047*inhale-.072*sneeze+.032*recover-.058*sleep+.028*chuckle
+   pose[j]+=.066*tug+flop*.62
+   pose[j+1]+=.11*tug+flop
+   pose[j+2]+=.14*spring(e.tugTip,tug,23,.74)+flop*1.22
+   pose[j+3]+=.07*tug
+   if(stage){
+    const swing=.1*stage.flap-.36*stage.lean*side
+    pose[j]+=.62*swing;pose[j+1]+=swing;pose[j+2]+=1.26*swing
+   }
   }
  }
  // Warm up the breathing springs without consuming an event or a random number.
@@ -950,6 +1094,7 @@ function createRigLite(canvas,images){
 }
 function startPortrait(images,onReady,onFail){
  const gpu=document.querySelector('#pet3D'),lite=document.querySelector('#petLite')
+ const dream=document.querySelector('#dream')
  const timeline=createMotion(),neutral=new Float32Array(32)
  const behavior=timeline.behavior
  const foodMask=Uint8Array.from(atob('AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADgAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADwAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAT4AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAN78AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgP//AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4P//AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4P9/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/v9/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACA7/+fBwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACA3//vBwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACA////BwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACA////BwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADA////AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADA/////wMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADA/////x8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADA//////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACA//////8BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/P////8HAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA2P////8PAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgP////8fAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPj///8/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPj///9/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPz///9/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP7/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP7/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgP//////AwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgP//////AwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgP//////BwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwP//////BwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwP//////DwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwP//////DwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwP//////HwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwP//////HwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwP//////PwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwP//////PwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgP//////fwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD+////fwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD4////fwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADg////HwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADA////HwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACA////DwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////DwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/v//DwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/v//DwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/P//BwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/P//BwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA+P//BwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA+P//BwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA+P//BwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8P//BwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8P//DwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8P//DwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8P//DwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8P//BwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8P//DwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8P//DwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA+P//DwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA+P//DwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA+P//HwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA+P//HwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA+P//fwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/P//fwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/P//fwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/P///wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA+P///wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8P///wEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4P///wMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwP///wcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwP///wcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgP///x8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///z8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP7//38AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPz///8PAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPj/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMD/////AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAID/////AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD+////AwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD8////AwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD4////AwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADw////AwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADg////BwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADA////BwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACA////BwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////BwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/v//BwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/P//DwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA+P//DwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4P//BwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwP//BwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgP//BwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//AwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP7/AwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPz/AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPj/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOB/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMAfAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'),v=>v.charCodeAt(0))
@@ -966,7 +1111,11 @@ function startPortrait(images,onReady,onFail){
    const n=(row>>3)*240+(col>>3)
    if(col>=0&&col<width&&row>=0&&row<height&&(foodMask[n>>3]&(1<<(n&7))))return 'food'
   }
-  if(((u<.183||u>.796)&&v>.22)||(v>.51&&(u<.208||u>.778)))return 'ear'
+  const noseX=.413+(q[4]+100*q[6])/791.25,noseY=.42+(q[5]-100*q[7]-69*q[8])/844
+  if(Math.hypot((u-noseX)/.054,(v-noseY)/.043)<1)return 'nose'
+  if(v<.755&&(((u<.183||u>.796)&&v>.22)||(v>.51&&(u<.208||u>.778))))return 'ear'
+  if(Math.hypot((Math.abs(u-noseX)-.133)/.103,(v-noseY-.033)/.085)<1)return 'cheek'
+  if(v>.78&&u>.20&&u<.81)return 'belly'
   return v<.568?'head':'body'
  }
  let draw=null,target=null,running=false,job=0,last=0,box=null,factor=1
@@ -978,12 +1127,34 @@ function startPortrait(images,onReady,onFail){
   lite.hidden=target!==lite;gpu.hidden=target!==gpu
   if(box)place(box,factor)
  }
+ function positionPet(){
+  const stage=behavior.stage()
+  if(!stage){
+   if(target.style.transform)target.style.transform=''
+   return
+  }
+  const {x,y,w,h}=box
+  const clock=opt.face!=='off'&&m.stack?m.clockRect.y+m.clockRect.h:0
+  const scale=1+Math.min(stage.zoom,Math.max(0,(y+.045*h-clock)/h),Math.max(0,(m.w/(w*.94))-1))
+  const sine=Math.sin(stage.lean),swing=.59*h*sine*scale
+  const inset=w*(.5-.466*scale)
+  const left=opt.face!=='off'&&!m.stack?m.clockRect.x+m.clockRect.w:0
+  const minX=Math.min(0,left-x-inset)-Math.min(0,swing)
+  const maxX=Math.max(0,m.w-x-w+inset)-Math.max(0,swing)
+  const shift=minX<=maxX?clamp(stage.slide*w,minX,maxX):(minX+maxX)/2
+  const drop=h*stage.down+w*.55*scale*Math.hypot(sine,Math.min(0,stage.zoom))
+  target.style.transform=`translate(${shift}px,${drop}px) rotate(${stage.lean}rad) scale(${scale})`
+ }
  function frame(ms){
   if(!running||document.hidden)return
   // Drop elapsed time while suspended. Capping at 60 avoids wasting energy on high-refresh screens.
   const elapsed=last?ms-last:16.67
   if(!last||elapsed>=(target===gpu?15.3:31)){
    draw(timeline.advance(Math.min(.064,elapsed*.001)))
+   positionPet()
+   const sleeping=behavior.asleep()
+   if(dream.hidden===sleeping)dream.hidden=!sleeping
+   effects.tick(behavior.actionAge())
    last=ms
   }
   job=requestAnimationFrame(frame)
@@ -992,8 +1163,10 @@ function startPortrait(images,onReady,onFail){
   cancelAnimationFrame(job);last=0
   running=!!(opt.motion&&!document.hidden)
   if(!opt.motion)behavior.reset()
+  dream.hidden=!running||!behavior.asleep()
   if(!opt.follow||document.hidden)behavior.releaseFocus()
   if(draw&&box&&!document.hidden){
+   positionPet()
    draw(opt.motion?timeline.pose:neutral)
    if(running)job=requestAnimationFrame(frame)
   }
@@ -1003,11 +1176,12 @@ function startPortrait(images,onReady,onFail){
   const density=Math.min(2048/p.h,Math.max(ratio,target===gpu?1.22:1))
   const width=Math.max(1,Math.round(p.w*1.1*density)),height=Math.max(1,Math.round(p.h*density))
   setRect(target,p.x-p.w*.05,p.y,p.w*1.1,p.h)
+  dream.style.cssText=`left:${p.x+p.w*.78}px;top:${p.y+p.h*.25}px;font-size:${clamp(p.w*.056,15,46)}px`
   if(target.width!==width)target.width=width
   if(target.height!==height)target.height=height
   refresh()
  }
- const stroke=(x,y)=>{if(opt.motion&&box)timeline.stroke((x-box.x)/box.w,(y-box.y)/box.h)}
+ const stroke=(x,y)=>opt.motion&&box&&timeline.stroke((x-box.x)/box.w,(y-box.y)/box.h)
  gpu.addEventListener('webglcontextlost',e=>{e.preventDefault();connect(false)})
  gpu.addEventListener('webglcontextrestored',()=>connect(true))
  document.addEventListener('visibilitychange',refresh)
@@ -1018,6 +1192,7 @@ function startPortrait(images,onReady,onFail){
 const $=sel=>document.querySelector(sel), body=document.body
 const scene=$('#scene'),display=$('#display'),bar=$('#bar'),tools=$('#tools'),animal=$('#animal'),overlay=$('#overlay'),cfg=$('#config')
 const toggles=Array.from(cfg.querySelectorAll('[data-option]'))
+const tricks=$('#tricks'),trickButtons=Array.from(tricks.children)
 const pref='bobi.clock.screensaver.3'
 const faces=['digital','hybrid','off']
 let m,ratio=1,sleepTimer,timer,idleMs=6600,hover='',palette=false,resting=false,ready=false,pressed=null,moveAt=0,downX=0,downY=0,noteTimer
@@ -1036,6 +1211,76 @@ function notice(text){
 function notePrefs(){
  try{localStorage.setItem(pref,JSON.stringify(opt))}catch{}
 }
+function createEffects(){
+ const Audio=window.AudioContext||window.webkitAudioContext
+ const cues={
+  feed:[[.57,'crunch'],[.97,'crunch'],[2.17,'gulp']],
+  jump:[[.26,'ear'],[.8,'body'],[1,'ear'],[1.44,'body']],
+  dance:[[.14,'laugh'],[.77,'ear'],[1.33,'ear'],[1.89,'ear'],[2.33,'laugh']],
+  peek:[[.21,'body'],[1.08,'ear'],[2.63,'laugh']]
+ }
+ const lengths={crunch:.16,gulp:.18,head:.36,ear:.15,body:.13,nose:.7,laugh:.36}
+ let context,voice,sequence=[],next=0,lastTouch=-1
+ function stop(){
+  sequence=[]
+  voice?.stop();voice=null
+ }
+ function resume(){
+  if(context&&context.state!=='running')context.resume().catch(()=>{})
+ }
+ function play(kind){
+  const rate=context.sampleRate
+  const buffer=context.createBuffer(1,Math.ceil(rate*lengths[kind]),rate)
+  const samples=buffer.getChannelData(0)
+  let phase=0,soft=0
+  for(let index=0;index<samples.length;index++){
+   const time=index/rate,progress=index/samples.length
+   const noise=Math.random()*2-1
+   soft+=.16*(noise-soft)
+   if(kind==='nose'){
+    const sniff=Math.exp(-(((time-.17)/.08)**2)),burst=Math.exp(-(((time-.465)/.075)**2))
+    samples[index]=.09*sniff*soft+burst*(.045*noise+.21*soft+.036*Math.sin(T*(640-310*time)*time))
+   }else if(kind==='laugh'){
+    const pulse=Math.sin(2*pi*progress)**2
+    phase+=T*(430+145*pulse-65*progress)/rate
+    samples[index]=pulse*(.058*Math.sin(phase)+.076*soft)
+   }else if(kind==='crunch'){
+    const crack=Math.exp(-time*32)+.66*Math.exp(-Math.abs(time-.036)*150)+.44*Math.exp(-Math.abs(time-.083)*105)
+    samples[index]=crack*(.14*(noise-soft)+.22*soft+.09*Math.sin(T*290*time))*Math.min(1,time*1200)
+   }else{
+    const swell=Math.sin(pi*progress)
+    const pitch=kind==='head'?310+105*swell+9*Math.sin(T*16*time):kind==='ear'?540+360*progress:
+     kind==='gulp'?310-200*swell:430-290*progress
+    phase+=T*pitch/rate
+    const flutter=kind==='head'?.7+.3*Math.cos(T*22*time):1
+    samples[index]=swell*swell*flutter*((kind==='ear'?.025:.085)*Math.sin(phase)+.09*soft)
+   }
+  }
+  voice?.stop()
+  voice=context.createBufferSource()
+  voice.buffer=buffer
+  voice.connect(context.destination)
+  voice.start()
+ }
+ function start(kind){
+  if(!opt.sound||!opt.motion||document.hidden||!Audio)return
+  try{
+   context??=new Audio()
+   resume()
+   if(cues[kind]){sequence=cues[kind];next=0;return}
+   if(kind!=='laugh'&&kind!=='nose'&&context.currentTime-lastTouch<.24)return
+   lastTouch=context.currentTime
+   play(kind)
+  }catch{stop()}
+ }
+ function tick(age){
+  if(next>=sequence.length||age<sequence[next][0])return
+  const [,kind]=sequence[next++]
+  if(context.state==='running')play(kind)
+ }
+ return {start,tick,stop,resume}
+}
+const effects=createEffects()
 function sizeCanvas(el,w,h){
  const ww=Math.ceil(w*ratio),hh=Math.ceil(h*ratio)
  if(el.width!==ww||el.height!==hh){el.width=ww;el.height=hh}
@@ -1094,7 +1339,7 @@ function refreshTools(){
   used.add(el)
   el.title=label;el.setAttribute('aria-label',label)
   if(/^t\d$/.test(key))el.setAttribute('aria-pressed',String(opt.theme===Number(key[1])))
-  if(key==='feed')el.setAttribute('aria-keyshortcuts','B')
+  if(key==='tricks'){el.setAttribute('aria-controls','tricks');el.setAttribute('aria-expanded',String(!tricks.hidden))}
   if(key==='tune'){el.setAttribute('aria-haspopup','dialog');el.setAttribute('aria-expanded',String(!overlay.hidden))}
   if(key==='palette')el.setAttribute('aria-expanded',String(palette))
   setRect(el,x-r,y-r,2*r,2*r)
@@ -1121,11 +1366,14 @@ function wake(){
  if(!opt.fade||!overlay.hidden)return
  sleepTimer=setTimeout(()=>{
   if(pressed!==null||!overlay.hidden||tools.contains(document.activeElement)&&document.activeElement.matches(':focus-visible'))return
+  if(tricks.contains(document.activeElement))return
+  if(!tricks.hidden)toggleTricks(false)
   if(palette){palette=false;refreshTools()}
   resting=true;body.classList.add('rest')
  },idleMs)
 }
 function settings(on){
+ if(on)toggleTricks(false)
  if(on)releaseAll()
  palette=false;hover='';overlay.hidden=!on
  $('#screen').inert=on
@@ -1134,6 +1382,7 @@ function settings(on){
 }
 function apply(patch){
  Object.assign(opt,patch);notePrefs();paintScene();wake()
+ if(!opt.sound||!opt.motion)effects.stop()
 }
 function selectTheme(i){
  palette=false;hover=''
@@ -1144,10 +1393,45 @@ async function fullscreen(){
  try{
   if(document.fullscreenElement)await document.exitFullscreen()
   else await document.documentElement.requestFullscreen()
- }catch{notice('当前窗口不支持全屏，可试试 F11')}
+ }catch{notice('当前窗口不支持全屏')}
+}
+function toggleTricks(open){
+ tricks.hidden=!open
+ $('#tool-tricks')?.setAttribute('aria-expanded',String(open))
+ if(open&&palette){palette=false;refreshTools()}
+}
+function playTrick(button){
+ if(!ready||pressed!==null||!overlay.hidden)return
+ toggleTricks(false)
+ if(!opt.motion){notice('开启「动态效果」后可互动');return}
+ if(!portrait.behavior.perform(button.dataset.trick)){notice('等 BOBI 做完这个动作再试试');return}
+ if(palette){palette=false;refreshTools()}
+ animal.dataset.over=''
+ effects.start(button.dataset.trick)
+ $('#status').textContent='BOBI：'+button.firstChild.textContent
+ wake()
+}
+for(const button of trickButtons)button.onclick=()=>playTrick(button)
+let swipe=null
+function startSwipe(event){
+ swipe=null
+ if(!ready||!opt.motion||!overlay.hidden||palette||pressed!==null)return
+ if(event.target!==$('#screen')||!event.isPrimary||event.pointerType==='mouse'||event.button!==0)return
+ swipe={id:event.pointerId,x:event.clientX,y:event.clientY}
+}
+function endSwipe(event){
+ if(!swipe||event.pointerId!==swipe.id)return
+ const dx=event.clientX-swipe.x,dy=event.clientY-swipe.y
+ swipe=null
+ const horizontal=Math.abs(dx),vertical=Math.abs(dy),travel=Math.max(horizontal,vertical)
+ if(travel<clamp(Math.min(m.w,m.h)*.1,44,84)||travel<1.4*Math.min(horizontal,vertical))return
+ const name=horizontal>vertical?'dance':dy<0?'jump':'peek'
+ playTrick(trickButtons.find(button=>button.dataset.trick===name))
 }
 function activate(k){
  wake()
+ if(k==='tricks'){toggleTricks(tricks.hidden);return}
+ toggleTricks(false)
  if(k==='feed')feed()
  else if(k==='full')fullscreen()
  else if(k==='tune')settings(true)
@@ -1176,13 +1460,14 @@ function puff(x,y,count=5){
 let gesture='',lastX=0,lastY=0,maxTravel=0,grabHeight=0
 function track(e){
  if(!ready||!opt.motion||!opt.follow||!overlay.hidden||pressed!==null||!e||e.isPrimary===false)return
- if(e.target&&tools.contains(e.target))return
+ if(e.target&&(tools.contains(e.target)||tricks.contains(e.target)))return
  portrait.behavior.follow(...portrait.point(e.clientX,e.clientY),e.pointerType==='touch')
 }
 function feed(){
  if(!opt.motion){notice('开启「动态效果」后可喂食');return}
  if(pressed!==null)return
  if(portrait.behavior.feed()){
+  effects.start('feed')
   $('#status').textContent='BOBI 正在吃胡萝卜'
   if(palette){palette=false;refreshTools()}
  }
@@ -1190,6 +1475,7 @@ function feed(){
 function patShortcut(){
  if(!ready||!overlay.hidden||pressed!==null)return
  if(opt.motion&&!portrait.behavior.pat(.54,false))return
+ effects.start('head')
  puff(m.pet.x+m.pet.w*.44,m.pet.y+m.pet.h*.21)
 }
 function distance(e){
@@ -1207,10 +1493,14 @@ function stopGesture(e,cancelled){
  else if(mode==='food'){
   if(maxTravel<=clamp(m.pet.w*.028,8,17)||grabHeight>=.55)feed()
   else behavior.cancel()
- }else if(mode==='head')behavior.stopPat()
+ }else{
+  if(mode==='head')behavior.stopPat()
+  behavior.endTouch()
+ }
  wake()
 }
 function releaseAll(){
+ swipe=null
  if(!ready)return
  stopGesture(null,true)
  portrait.behavior.cancel()
@@ -1226,37 +1516,47 @@ animal.onpointerdown=e=>{
  animal.dataset.grip=mode
  animal.setPointerCapture?.(pressed)
  portrait.behavior.releaseFocus()
+ if(mode!=='food')portrait.behavior.beginTouch(mode,portrait.point(downX,downY)[0])
  if(mode==='head'){
   portrait.behavior.pat(portrait.point(downX,downY)[0],true)
+  effects.start('head')
   puff(downX,downY,3)
+ }else if(mode==='nose'){
+  effects.start('nose')
+ }else if(mode==='cheek'){
+  effects.start('head')
+  puff(downX,downY,2)
  }else if(mode!=='food'){
-  portrait.stroke(downX,downY)
+  if(portrait.stroke(downX,downY))effects.start(mode==='belly'?'body':mode)
   puff(downX,downY,3)
  }
 }
 animal.onpointermove=e=>{
  if(!ready)return
  if(pressed===null){
+  if(portrait.behavior.stage())return
   animal.dataset.over=opt.motion?portrait.hit(e.clientX,e.clientY):''
   return
  }
  if(pressed!==e.pointerId)return
  distance(e)
  if(gesture==='food'){portrait.behavior.moveFood(grabHeight);return}
+ if(gesture==='nose')return
+ if(portrait.behavior.moveTouch((e.clientX-downX)/m.pet.w,(e.clientY-downY)/m.pet.h))effects.start('laugh')
  if(gesture==='head')portrait.behavior.pat(portrait.point(e.clientX,e.clientY)[0],true)
  if(performance.now()-moveAt<198||Math.hypot(e.clientX-lastX,e.clientY-lastY)<9)return
  lastX=e.clientX;lastY=e.clientY;moveAt=performance.now()
  const [u,v]=portrait.point(lastX,lastY)
  if(u<.03||u>.97||v<.04||v>.97)return
- if(gesture==='ear')portrait.stroke(lastX,lastY)
  puff(lastX,lastY,2)
 }
-animal.onpointerup=e=>stopGesture(e,false)
+animal.onpointerup=e=>{effects.resume();stopGesture(e,false)}
 animal.onpointercancel=animal.onlostpointercapture=e=>stopGesture(e,true)
 animal.onclick=e=>{if(!e.detail)patShortcut()}
 window.addEventListener('blur',releaseAll)
 window.addEventListener('pointerout',e=>{if(e.relatedTarget==null&&ready)portrait.behavior.releaseFocus()})
-window.addEventListener('pointercancel',()=>{if(ready)portrait.behavior.releaseFocus()})
+window.addEventListener('pointercancel',()=>{swipe=null;if(ready)portrait.behavior.releaseFocus()})
+window.addEventListener('pointerup',endSwipe)
 for(const el of toggles)el.onchange=()=>apply({[el.dataset.option]:el.checked})
 for(const face of faces)$('#'+face).onclick=()=>apply({face})
 $('#h24').onclick=()=>apply({hour24:true});$('#h12').onclick=()=>apply({hour24:false})
@@ -1264,7 +1564,7 @@ $('#reset').onclick=()=>apply(defaults)
 $('#close').onclick=()=>settings(false)
 overlay.addEventListener('click',e=>{if(e.target===overlay)settings(false)})
 window.addEventListener('keydown',e=>{
- if(!ready||e.ctrlKey||e.metaKey||e.altKey)return
+ if(!ready||!['Escape','Tab'].includes(e.key)||e.ctrlKey||e.metaKey||e.altKey)return
  wake()
  if(!overlay.hidden){
   if(e.key==='Escape')settings(false)
@@ -1275,18 +1575,15 @@ window.addEventListener('keydown',e=>{
   }
   return
  }
+ if(e.key==='Escape'&&!tricks.hidden){toggleTricks(false);$('#tool-tricks')?.focus();return}
  if(e.key==='Escape'&&palette){palette=false;refreshTools()}
- if(e.repeat&&['h','b','s','f'].includes(e.key.toLowerCase()))return
- if(e.key.toLowerCase()==='b')feed()
- if(e.key.toLowerCase()==='h')patShortcut()
- if(e.key.toLowerCase()==='f')fullscreen()
- if(e.key.toLowerCase()==='s')settings(true)
- if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();selectTheme((opt.theme+(e.key==='ArrowRight'?1:3))%4)}
 })
 window.addEventListener('pointermove',e=>{wake();track(e)},{passive:true})
 window.addEventListener('focusin',wake)
 window.addEventListener('pointerdown',e=>{
  wake()
+ startSwipe(e)
+ if(!tricks.hidden&&!tricks.contains(e.target)&&e.target!==$('#tool-tricks'))toggleTricks(false)
  if(e.pointerType==='touch'&&e.target!==animal)track(e)
  if(palette&&!tools.contains(e.target)){palette=false;refreshTools()}
 },{passive:true})
@@ -1294,7 +1591,7 @@ let resizeJob
 function resize(){releaseAll();cancelAnimationFrame(resizeJob);resizeJob=requestAnimationFrame(()=>{paintScene();wake()})}
 window.addEventListener('resize',resize)
 document.addEventListener('fullscreenchange',resize)
-document.addEventListener('visibilitychange',()=>{if(document.hidden){releaseAll();clearTimeout(timer)}else{now();wake()}})
+document.addEventListener('visibilitychange',()=>{if(document.hidden){effects.stop();releaseAll();clearTimeout(timer)}else{now();wake()}})
 window.addEventListener('focus',()=>{now();wake()})
 function start(){if(ready)return;ready=true;paintScene();wake()}
 const portrait=startPortrait(Array.from(document.querySelectorAll('img[data-pass]')),start,error=>{
